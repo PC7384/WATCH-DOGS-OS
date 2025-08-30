@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Watchdog-ish Hacking OS — CSS Demo</title>
+<style>
+  /* ----- Theme tokens ----- */
+  :root{
+    --bg-1: #04060a;
+    --bg-2: linear-gradient(180deg,#071026 0%, #02040b 100%);
+    --glass: rgba(255,255,255,0.03);
+    --panel: rgba(16,24,40,0.6);
+    --edge: rgba(255,255,255,0.06);
+    --accent: #45ff9d;
+    --accent-2: #73d2ff;
+    --muted: #98a4c3;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --radius: 12px;
+    --shadow: 0 10px 30px rgba(2,6,18,0.6);
+  }
+
+  /* ----- Base ----- */
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; padding:28px;
+    background: var(--bg-2);
+    color:#dffbf0;
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+  }
+
+  /* ----- Layout ----- */
+  .desktop{
+    max-width:1200px; margin:0 auto;
+    display:grid; grid-template-columns: 1fr 420px; gap:20px;
+    align-items:start;
+  }
+
+  .left, .right {
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    border-radius: var(--radius); padding:18px; box-shadow: var(--shadow);
+    border: 1px solid var(--edge);
+    backdrop-filter: blur(6px);
+  }
+
+  /* ----- Top bar ----- */
+  .topbar{
+    display:flex; justify-content:space-between; gap:12px; align-items:center;
+    margin-bottom:12px;
+  }
+  .brand{
+    display:flex; gap:12px; align-items:center;
+  }
+  .logo{
+    width:44px; height:44px; border-radius:8px;
+    background: linear-gradient(135deg,var(--accent), #2be3ff);
+    display:grid; place-items:center; color:#04121a; font-weight:800;
+    box-shadow: 0 6px 20px rgba(69,255,157,0.08);
+    font-family: var(--mono);
+  }
+  .title{ font-weight:700; letter-spacing:0.4px }
+  .subtitle{ color:var(--muted); font-size:13px; margin-top:2px }
+
+  .controls{ display:flex; gap:8px; align-items:center; }
+  .btn{
+    padding:8px 12px; border-radius:10px; background:var(--panel); border:1px solid rgba(255,255,255,0.03);
+    color:var(--muted); font-size:13px; cursor:pointer;
+  }
+  .btn.ghost{ background:transparent; border:1px dashed rgba(255,255,255,0.03) }
+
+  /* ----- Terminal area ----- */
+  .terminal{
+    background: linear-gradient(180deg, rgba(0,0,0,0.85), rgba(3,6,12,0.7));
+    border-radius:10px; padding:16px; font-family:var(--mono); color:#bfeedd;
+    min-height:420px; position:relative; overflow:hidden;
+    border:1px solid rgba(255,255,255,0.02);
+  }
+
+  .term-row{ display:flex; gap:12px; align-items:flex-start; flex-wrap:wrap }
+  .term-left{ flex:1 1 420px; min-width:280px }
+  .term-right{ width:300px; min-width:220px }
+
+  .prompt{
+    background: rgba(0,0,0,0.35); padding:12px; border-radius:8px; border:1px solid rgba(255,255,255,0.02);
+  }
+  .prompt .line{ font-size:13px; margin:6px 0; color:#c8ffe8 }
+  .prompt .muted{ color:var(--muted); font-size:12px; }
+
+  /* fake console output */
+  .console{
+    margin-top:12px; background:rgba(0,0,0,0.55); padding:12px; border-radius:8px; height:220px; overflow:auto;
+    border:1px solid rgba(255,255,255,0.02);
+  }
+  .console .out{ font-family:var(--mono); font-size:13px; line-height:1.45; white-space:pre-wrap }
+  .green{ color:var(--accent) }
+  .cyan{ color:var(--accent-2) }
+  .muted{ color:var(--muted) }
+
+  /* ----- Right column widgets ----- */
+  .widget{ background: linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.005));
+    padding:12px; border-radius:10px; border:1px solid rgba(255,255,255,0.02); margin-bottom:12px; }
+  .widget h3{ margin:0 0 8px 0; font-size:14px }
+  .stat-row{ display:flex; gap:8px; align-items:center }
+  .stat{
+    flex:1; background:rgba(0,0,0,0.5); padding:10px; border-radius:8px; text-align:center; font-family:var(--mono);
+    border:1px solid rgba(255,255,255,0.02)
+  }
+  .stat .value{ font-weight:800; font-size:18px; color:var(--accent) }
+  .stat .label{ font-size:12px; color:var(--muted) }
+
+  /* cpu bars */
+  .bars{ display:flex; gap:6px; align-items:flex-end; height:48px; margin-top:8px }
+  .bar{ flex:1; background:rgba(255,255,255,0.03); border-radius:4px 4px 0 0; position:relative; overflow:hidden }
+  .bar > i{ display:block; position:absolute; bottom:0; left:0; right:0; background:linear-gradient(180deg,var(--accent-2), var(--accent)); height:20% }
+
+  /* radar / network */
+  .radar{ height:140px; position:relative; overflow:hidden; border-radius:8px; background:linear-gradient(180deg, rgba(20,30,40,0.6), rgba(10,14,20,0.6)); }
+  .radar .grid{
+    position:absolute; inset:10px; border-radius:6px; background:
+      radial-gradient(circle at 20% 30%, rgba(115,210,255,0.03) 0px, transparent 1px),
+      radial-gradient(circle at 78% 70%, rgba(69,255,157,0.03) 0px, transparent 1px);
+    mix-blend-mode:screen; pointer-events:none;
+  }
+
+  /* matrix rain overlay */
+  .matrix {
+    position:absolute; inset:0; pointer-events:none; z-index:0; opacity:0.18; mix-blend-mode:screen;
+    font-family:var(--mono); font-size:12px; color:var(--accent);
+  }
+
+  /* shimmer / glass edges */
+  .edge-glow{
+    position:absolute; inset:0; pointer-events:none; border-radius:12px;
+    box-shadow: 0 0 120px rgba(69,255,157,0.02), inset 0 1px 0 rgba(255,255,255,0.02);
+  }
+
+  /* small responsive */
+  @media (max-width:980px){
+    .desktop{ grid-template-columns:1fr; }
+    .term-right{ width:100% }
+  }
+</style>
+</head>
+<body>
+  <div class="desktop">
+    <div class="left">
+      <div class="topbar">
+        <div class="brand">
+          <div class="logo">WD</div>
+          <div>
+            <div class="title">WATCHDOG OS</div>
+            <div class="subtitle">intrusion console • realtime analytics</div>
+          </div>
+        </div>
+
+        <div class="controls">
+          <div class="btn">NETWORK</div>
+          <div class="btn ghost">SCANS</div>
+          <div class="btn">TERMINAL</div>
+        </div>
+      </div>
+
+      <div class="terminal" role="region" aria-label="terminal">
+        <div class="term-row">
+          <div class="term-left">
+            <div class="prompt">
+              <div class="line"><span class="green">user@watchdog</span>:<span class="muted">~</span>$ <strong class="cyan">monitor --live</strong></div>
+              <div class="line muted">Live telemetry and simulated packet capture — no real attacks performed in this demo.</div>
+            </div>
+
+            <div class="console" id="console">
+              <div class="out" id="consoleOut">
+[INIT] Bootstrapping watchdog modules...
+[NET ] Interface: eth0 — listening
+[DB  ] Loading threat signatures (local cache)
+[SCAN] Running heuristic pass 1/6
+              </div>
+            </div>
+          </div>
+
+          <div class="term-right">
+            <div class="widget">
+              <h3>System</h3>
+              <div class="stat-row">
+                <div class="stat">
+                  <div class="value" id="cpuVal">12%</div>
+                  <div class="label">CPU</div>
+                </div>
+                <div class="stat">
+                  <div class="value" id="memVal">48%</div>
+                  <div class="label">MEM</div>
+                </div>
+              </div>
+
+              <div class="bars" id="cpuBars">
+                <div class="bar"><i style="height:20%"></i></div>
+                <div class="bar"><i style="height:30%"></i></div>
+                <div class="bar"><i style="height:15%"></i></div>
+                <div class="bar"><i style="height:40%"></i></div>
+                <div class="bar"><i style="height:10%"></i></div>
+              </div>
+            </div>
+
+            <div class="widget">
+              <h3>Network Radar</h3>
+              <div class="radar">
+                <div class="grid"></div>
+                <canvas id="radarCanvas" width="320" height="140" style="position:absolute; inset:0;"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="edge-glow" aria-hidden="true"></div>
+        <div class="matrix" id="matrix"></div>
+      </div>
+    </div>
+
+    <div class="right">
+      <div class="widget">
+        <h3>Live Logs</h3>
+        <div style="font-family:var(--mono); font-size:13px; color:var(--muted); max-height:220px; overflow:auto; padding-top:6px" id="liveLogs">
+          • watchdog ready<br>
+          • listening on eth0<br>
+          • last scan: 00:02:12 ago
+        </div>
+      </div>
+
+      <div class="widget">
+        <h3>Timeline</h3>
+        <div style="display:flex; align-items:center; gap:12px;">
+          <div style="flex:1">
+            <div style="height:8px; background:rgba(255,255,255,0.03); border-radius:6px; overflow:hidden;">
+              <div id="timelineBar" style="width:28%; height:100%; background:linear-gradient(90deg,var(--accent), var(--accent-2));"></div>
+            </div>
+            <div style="font-size:12px; color:var(--muted); margin-top:8px">operation progress</div>
+          </div>
+          <div style="font-family:var(--mono); font-weight:800; color:var(--accent)">28%</div>
+        </div>
+      </div>
+
+      <div class="widget">
+        <h3>Clock</h3>
+        <div style="font-family:var(--mono); font-weight:700; font-size:20px; color:var(--accent-2)" id="clock">00:00:00</div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // ----- Simple animated console feed -----
+  const consoleOut = document.getElementById('consoleOut');
+  const liveLogs = document.getElementById('liveLogs');
+  const lines = [
+    "[PKT ] 192.168.0.14 <- 203.0.113.42 : SYN",
+    "[ALRT] Heuristic match (suspicious payload)",
+    "[PKT ] 10.0.0.5 -> 198.51.100.7 : ACK",
+    "[DB  ] Signature DB: updated (v2025.08.31)",
+    "[SCAN] Heuristic pass 2/6: entropic anomaly",
+    "[PKT ] Dropped malformed packet from 172.16.8.3",
+  ];
+
+  let li = 0;
+  setInterval(()=>{
+    const next = lines[li % lines.length];
+    consoleOut.textContent += "\n" + next;
+    liveLogs.innerHTML = "• " + next + "<br>" + liveLogs.innerHTML;
+    consoleOut.parentElement.scrollTop = consoleOut.parentElement.scrollHeight;
+    li++;
+  }, 2600);
+
+  // ----- CPU bars animation -----
+  const bars = document.querySelectorAll('.bar > i');
+  function animateBars(){
+    bars.forEach(b=>{
+      const h = 10 + Math.random()*85;
+      b.style.height = h + '%';
+    });
+    document.getElementById('cpuVal').textContent = Math.round(10 + Math.random()*70) + '%';
+    document.getElementById('memVal').textContent = Math.round(30 + Math.random()*60) + '%';
+    document.getElementById('timelineBar').style.width = Math.round(10 + Math.random()*85) + '%';
+  }
+  setInterval(animateBars, 1200);
+  animateBars();
+
+  // ----- radar canvas ping dots -----
+  const canvas = document.getElementById('radarCanvas');
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  function drawRadar(){
+    ctx.clearRect(0,0,w,h);
+    // faint concentric rings
+    ctx.strokeStyle = "rgba(115,210,255,0.06)";
+    ctx.lineWidth = 1;
+    for(let i=1;i<=3;i++){
+      ctx.beginPath();
+      ctx.arc(w/2, h/2, i*(Math.min(w,h)/8), 0, Math.PI*2);
+      ctx.stroke();
+    }
+    // random pings
+    for(let i=0;i<6;i++){
+      if(Math.random() > 0.6) continue;
+      const x = Math.random()*w;
+      const y = Math.random()*h;
+      ctx.fillStyle = "rgba(69,255,157,0.9)";
+      ctx.beginPath();
+      ctx.arc(x,y,2 + Math.random()*3,0,Math.PI*2);
+      ctx.fill();
+    }
+  }
+  setInterval(drawRadar, 800);
+  drawRadar();
+
+  // ----- matrix rain text (pure JS fill) -----
+  const matrixEl = document.getElementById('matrix');
+  const chars = "█▇▆▅▄▃▂▁01abcdef0123456789XYZ<>/\\|";
+  function genLine(){
+    const len = 30 + Math.floor(Math.random()*40);
+    let s = "";
+    for(let i=0;i<len;i++) s += chars.charAt(Math.floor(Math.random()*chars.length));
+    return s;
+  }
+  function populateMatrix(){
+    matrixEl.innerHTML = "";
+    for(let r=0;r<18;r++){
+      const div = document.createElement('div');
+      div.textContent = genLine();
+      div.style.opacity = (0.2 + Math.random()*0.25);
+      div.style.transform = `translateY(${Math.random()*40}px)`;
+      matrixEl.appendChild(div);
+    }
+  }
+  populateMatrix();
+  setInterval(populateMatrix, 4200);
+
+  // ----- clock -----
+  function tick(){
+    const d = new Date();
+    const hh = String(d.getHours()).padStart(2,'0');
+    const mm = String(d.getMinutes()).padStart(2,'0');
+    const ss = String(d.getSeconds()).padStart(2,'0');
+    document.getElementById('clock').textContent = `${hh}:${mm}:${ss}`;
+  }
+  setInterval(tick, 1000);
+  tick();
+</script>
+</body>
+</html>
